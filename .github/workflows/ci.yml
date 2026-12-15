@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  poc:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        pasta: [1-api-de-pedidos, 2-fechamento-de-pedido, 3-implantacao]
+    defaults:
+      run:
+        working-directory: poc/${{ matrix.pasta }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python demo.py
+      - if: matrix.pasta == '3-implantacao'
+        run: cfn-lint template.yaml
