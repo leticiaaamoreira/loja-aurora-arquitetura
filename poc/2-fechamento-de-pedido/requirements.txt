@@ -1,0 +1,5 @@
+boto3==1.45.1
+moto==5.2.7
+PyYAML==6.0.3
+jsonschema==4.26.0
+pytest==9.1.1
