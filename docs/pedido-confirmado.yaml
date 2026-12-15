@@ -1,0 +1,61 @@
+asyncapi: 3.0.0
+info:
+  title: Loja Aurora - eventos de pedido
+  version: 1.0.0
+  description: >
+    Entrega pelo menos uma vez. O consumidor deduplica por idEvento e ignora campos que não conhece.
+    Mudança incompatível cria PedidoConfirmado.v2 em paralelo; v1 só recebe campos opcionais.
+    O evento não carrega nome, CPF, endereço nem dado de pagamento (LGPD).
+channels:
+  pedidos:
+    address: pedidos.fifo
+    description: Tópico SNS FIFO. MessageGroupId = pedidoId; MessageDeduplicationId = idEvento.
+    messages:
+      PedidoConfirmadoV1: {$ref: '#/components/messages/PedidoConfirmadoV1'}
+operations:
+  publicarPedidoConfirmado:
+    action: send
+    channel: {$ref: '#/channels/pedidos'}
+    messages:
+      - {$ref: '#/channels/pedidos/messages/PedidoConfirmadoV1'}
+components:
+  messages:
+    PedidoConfirmadoV1:
+      name: PedidoConfirmado.v1
+      contentType: application/json
+      payload: {$ref: '#/components/schemas/PedidoConfirmadoV1'}
+      examples:
+        - name: pedidoDeDoisItens
+          payload:
+            idEvento: 6f1c3a0e-8a43-4f55-9d0e-2b7b1f0c9a11
+            tipo: PedidoConfirmado.v1
+            ocorridoEm: '2026-12-15T12:00:00+00:00'
+            correlacaoId: demo-correlacao-0001
+            pedidoId: 0b9f6b2a-1111-4c4c-9a9a-222233334444
+            clienteId: cliente-ana
+            totalCentavos: 18970
+            itens:
+              - {sku: PANELA-24, quantidade: 1, precoUnitarioCentavos: 8990}
+              - {sku: POTE-KIT5, quantidade: 2, precoUnitarioCentavos: 4990}
+  schemas:
+    PedidoConfirmadoV1:
+      type: object
+      required: [idEvento, tipo, ocorridoEm, correlacaoId, pedidoId, clienteId, totalCentavos, itens]
+      properties:
+        idEvento: {type: string, minLength: 1}
+        tipo: {const: PedidoConfirmado.v1}
+        ocorridoEm: {type: string, format: date-time}
+        correlacaoId: {type: string}
+        pedidoId: {type: string, minLength: 1}
+        clienteId: {type: string}
+        totalCentavos: {type: integer, minimum: 0}
+        itens:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, quantidade, precoUnitarioCentavos]
+            properties:
+              sku: {type: string}
+              quantidade: {type: integer, minimum: 1}
+              precoUnitarioCentavos: {type: integer, minimum: 0}
