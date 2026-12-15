@@ -1,0 +1,75 @@
+# Mesma topologia da POC, para uma conta AWS real (AWS SAM). Validado com cfn-lint; não implantado.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Loja Aurora - geracao de miniaturas
+Parameters:
+  NomeDoBucket:
+    Type: String
+  LadoMaximo:
+    Type: Number
+    Default: 200
+Resources:
+  FilaMorta:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+  Fila:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FilaMorta.Arn
+        maxReceiveCount: 3
+  PoliticaDaFila:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Fila]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Fila.Arn
+            Condition:
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:s3:::${NomeDoBucket}'}
+  Fotos:
+    Type: AWS::S3::Bucket
+    DependsOn: PoliticaDaFila
+    Properties:
+      BucketName: !Ref NomeDoBucket
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      NotificationConfiguration:
+        QueueConfigurations:
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt Fila.Arn
+            Filter:
+              S3Key:
+                Rules: [{Name: prefix, Value: originais/}]
+  GerarMiniatura:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: funcao/
+      Handler: handler.lambda_handler
+      Runtime: python3.13
+      MemorySize: 512
+      Timeout: 30
+      AutoPublishAlias: producao
+      Environment:
+        Variables: {LADO_MAXIMO: !Ref LadoMaximo}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub 'arn:${AWS::Partition}:s3:::${NomeDoBucket}/originais/*'
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub 'arn:${AWS::Partition}:s3:::${NomeDoBucket}/miniaturas/*'
+      Events:
+        DaFila:
+          Type: SQS
+          Properties: {Queue: !GetAtt Fila.Arn, BatchSize: 1}

@@ -1,0 +1,5 @@
+boto3==1.45.1
+moto==5.2.7
+pillow==13.0.0.post1
+pytest==9.1.1
+cfn-lint==1.63.0
