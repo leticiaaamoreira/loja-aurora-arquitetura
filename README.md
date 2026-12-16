@@ -36,5 +36,3 @@ Nova arquitetura do backend que atende site, aplicativo e marketplace parceiro.
 ## O que ainda não foi verificado
 
 Teste de carga, mTLS, traces, SLO, importação do catálogo, coletores e implantação em conta AWS são projeto. A opção em contêiner da POC 3 não foi executada.
-
-Pendências desta versão: a evidência da POC 3, a renderização dos diagramas Mermaid, a validação do AsyncAPI e a conferência automática dos links.
